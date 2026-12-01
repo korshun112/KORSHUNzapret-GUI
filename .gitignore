@@ -1,0 +1,11 @@
+.venv*/
+__pycache__/
+*.pyc
+build/
+dist/
+vendor/
+vendor-release-*.zip
+smoke*.json
+preview*.png
+*.zip
+releases/
