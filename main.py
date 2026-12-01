@@ -25,6 +25,7 @@ from calibration_ui import CalibrationDialog
 from branding import app_icon, brand_pixmap, configure_windows_identity, set_window_brand
 from widgets import ClearCheckBox, MessageDialog, SmoothScrollArea, StrategyCombo, TrayNotice, strategy_title
 from welcome import WelcomeDialog
+from core import find_zapret
 
 
 STYLE = """
@@ -179,6 +180,7 @@ class Window(QMainWindow):
         self.theme = self.settings.get("theme", "dark")
         self.controller = Controller(preview_path / "logs" if preview_path else None)
         self.root = Path(self.settings.get("zapret_path", str(default_zapret())))
+        self.root = find_zapret(self.root) or default_zapret()
         self.busy = False
         self.polling = False
         self.jobs = []
@@ -291,9 +293,11 @@ class Window(QMainWindow):
         self.folder_button = button("Папка zapret", self.choose_folder)
         self.remove_button = button("Удалить службу", lambda: self.stop_bypass(True))
         self.services_button = button("Службы Windows", self.open_services)
+        self.shortcut_button = button("Создать ярлык", lambda: self.action(create_shortcut))
         for item in (self.test_button, self.folder_button, self.remove_button, self.services_button):
             tools_row.addWidget(item)
         tools_box.addLayout(tools_row)
+        tools_box.addWidget(self.shortcut_button)
         self.path_label = label(str(self.root), "muted", True)
         self.path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         tools_box.addWidget(self.path_label)
@@ -325,7 +329,7 @@ class Window(QMainWindow):
         area.setWidget(page)
         self.setCentralWidget(area)
         self.mutation_buttons = [self.start_button, self.stop_button, self.proxy_button, self.test_button,
-                                 self.folder_button, self.remove_button]
+                                 self.folder_button, self.remove_button, self.shortcut_button]
         self.set_motion(self.motion_toggle.isChecked())
         if self.motion_toggle.isChecked():
             for index, widget in enumerate((self.banner, strategy_card, proxy_card, tools_card, self.journal)):
@@ -647,11 +651,11 @@ class Window(QMainWindow):
         self.action(self.controller.toggle_proxy)
 
     def choose_folder(self):
-        path = QFileDialog.getExistingDirectory(self, "Папка zapret с general.bat и bin/winws.exe", str(self.root))
+        path = QFileDialog.getExistingDirectory(self, "Выбери папку приложения или распакованного zapret", str(self.root))
         if path:
-            candidate = Path(path)
-            if not (candidate / "bin" / "winws.exe").is_file() or not strategies(candidate):
-                self.error("Выбери папку с bin/winws.exe и стратегиями general*.bat.")
+            candidate = find_zapret(Path(path))
+            if candidate is None:
+                self.error("В выбранной папке и вложенных папках приложения не найден zapret: нужны bin/winws.exe и general*.bat. Сначала распакуй ZIP полностью.")
                 return
             self.root = candidate
             self.reload_strategies()

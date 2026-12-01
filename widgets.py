@@ -265,9 +265,17 @@ class MessageDialog(QDialog):
 
 
 class TrayNotice(QWidget):
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor('#ccd8e9' if is_light() else '#30425c'), 1))
+        painter.setBrush(QColor('#ffffff' if is_light() else '#101b2c'))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(.5,.5,-.5,-.5), 14, 14)
+
     def __init__(self, restore):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setObjectName("trayNotice")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setWindowTitle(APP_DISPLAY)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)

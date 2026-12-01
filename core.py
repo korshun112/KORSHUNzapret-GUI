@@ -14,7 +14,7 @@ from pathlib import Path
 
 import psutil
 
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 APP_NAME = "KORSHUN ZAPRET"
 APP_DISPLAY = APP_NAME
 APP_ID = "KORSHUN.ZAPRET.2"
@@ -60,6 +60,16 @@ class Settings:
             self.values = updated
         finally:
             Path(name).unlink(missing_ok=True)
+
+
+def find_zapret(path: Path) -> Path | None:
+    path = Path(path)
+    candidates = [path, path / 'zapret', path / '_internal/vendor/zapret', path / '_internal/zapret', path / 'vendor/zapret']
+    if path.is_dir():
+        for child in path.iterdir():
+            if child.is_dir():
+                candidates.extend([child, child / 'zapret', child / '_internal/vendor/zapret', child / '_internal/zapret'])
+    return next((p for p in candidates if (p / 'bin/winws.exe').is_file() and any(p.glob('general*.bat'))), None)
 
 
 def default_zapret() -> Path:
