@@ -21,7 +21,7 @@ def probe(target, timeout=4):
     try:
         # A system or environment proxy would distort the comparison of strategies.
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        request = urllib.request.Request(url, headers={"User-Agent": "KORSHUNZapret/1.3", "Cache-Control": "no-cache"})
+        request = urllib.request.Request(url, headers={"User-Agent": "KORSHUNZapret", "Cache-Control": "no-cache"})
         with opener.open(request, timeout=timeout) as response:
             code = response.status
             sample = response.read(1024)
@@ -30,6 +30,9 @@ def probe(target, timeout=4):
             ok = 200 <= code < 400 and expected
             return {"target": name, "ok": ok, "ms": round((time.monotonic() - started) * 1000),
                     "detail": f"HTTP {code}" if ok else "Неожиданный ответ сервера"}
+    except FileNotFoundError:
+        return {"target": name, "ok": False, "ms": None, "error_kind": "local",
+                "detail": "Не найден компонент HTTPS-проверки. Распакуй полный архив приложения заново."}
     except (OSError, ValueError, urllib.error.URLError) as exc:
         return {"target": name, "ok": False, "ms": None, "detail": str(exc)}
 
@@ -37,6 +40,9 @@ def probe(target, timeout=4):
 def measure(name, filename=None):
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="https-probe") as pool:
         checks = list(pool.map(probe, TARGETS))
+    local_error = next((item for item in checks if item.get("error_kind") == "local"), None)
+    if local_error:
+        raise AppError(local_error["detail"])
     passing = [item["ms"] for item in checks if item["ok"]]
     return {"name": name, "file": filename, "score": len(passing), "total": len(checks),
             "ms": round(sum(passing) / len(passing)) if passing else None, "checks": checks}

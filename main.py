@@ -785,10 +785,11 @@ def main():
     parser.add_argument("--screenshot", type=Path, help="Capture UI and exit (implies preview)")
     parser.add_argument("--theme", choices=("dark", "light"), help="Select the startup theme")
     parser.add_argument("--smoke-test", type=Path, help="Validate assets and strategies without launching them")
+    parser.add_argument("--network-report", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--welcome-preview", action="store_true", help="Preview the welcome without changing the system")
     args = parser.parse_args()
-    preview = args.preview or args.welcome_preview or args.screenshot is not None or args.smoke_test is not None
-    if args.screenshot or args.smoke_test:
+    preview = args.preview or args.welcome_preview or args.screenshot is not None or args.smoke_test is not None or args.network_report is not None
+    if args.screenshot or args.smoke_test or args.network_report:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication(sys.argv[:1])
     # The offscreen Qt plugin does not enumerate Windows' installed font registry.
@@ -834,16 +835,40 @@ def main():
     if args.smoke_test:
         def smoke():
             try:
+                import ssl
+                https_context = ssl.create_default_context()
                 validated = [p.name for p in strategies(window.root) if strategy_command(window.root, p)]
                 result = {"version": VERSION, "strategies": validated,
                           "runtime_root": str(window.root),
                           "gif_valid": window.banner.movie.isValid(), "gif_frames": window.banner.movie.frameCount(),
                           "gif_loop": window.banner.movie.loopCount(),
-                          "icon_valid": not window.windowIcon().isNull(), "bot": BOT_URL, "site": SITE_URL}
+                          "icon_valid": not window.windowIcon().isNull(), "bot": BOT_URL, "site": SITE_URL,
+                          "https_ready": https_context.check_hostname and https_context.verify_mode == ssl.CERT_REQUIRED}
                 args.smoke_test.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
             finally:
                 finish_preview()
         QTimer.singleShot(500, smoke)
+    if args.network_report:
+        def network_diagnostic():
+            import ssl, traceback, urllib.request
+            from calibration import measure
+            reports = []
+            for label, action in (("ssl_context", ssl.create_default_context),
+                                  ("calibration_probes", lambda: measure("Проверка HTTPS"))):
+                try:
+                    result = action()
+                    report = {"stage": label, "ok": True, "status": getattr(result, "status", None)}
+                    if isinstance(result, dict):
+                        report["result"] = result
+                    reports.append(report)
+                    if hasattr(result, "close"):
+                        result.close()
+                except Exception:
+                    reports.append({"stage": label, "ok": False, "traceback": traceback.format_exc()})
+            reports.append({"ssl_keylog_configured": bool(os.environ.get("SSLKEYLOGFILE"))})
+            args.network_report.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
+            return True
+        QTimer.singleShot(100, lambda: window.worker(network_diagnostic, lambda _: None, window.log, finish_preview))
     def finish_preview():
         window.poll_timer.stop()
         if window.jobs:
