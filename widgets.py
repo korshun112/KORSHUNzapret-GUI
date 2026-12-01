@@ -264,6 +264,24 @@ class MessageDialog(QDialog):
         layout.addLayout(footer)
 
 
+class NoticeCloseButton(SmoothButton):
+    def __init__(self):
+        super().__init__("")
+        self.setObjectName("noticeClose")
+        self.setAccessibleName("Закрыть уведомление")
+        self.setFixedSize(28, 28)
+        self.setStyleSheet("QPushButton#noticeClose { padding: 0; margin: 0; min-width: 26px; max-width: 26px; min-height: 26px; max-height: 26px; }")
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor('#0059cf' if is_light() else '#68aaff'), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.translate(self.width() / 2, self.height() / 2)
+        painter.drawLine(-4, -4, 4, 4)
+        painter.drawLine(-4, 4, 4, -4)
+
+
 class TrayNotice(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -293,9 +311,7 @@ class TrayNotice(QWidget):
         body.setObjectName("muted")
         text.addWidget(body)
         layout.addLayout(text, 1)
-        close = SmoothButton("×")
-        close.setFixedWidth(28)
-        close.setObjectName("link")
+        close = NoticeCloseButton()
         close.clicked.connect(self.close)
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignTop)
         self.restore = restore

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import psutil
 
-VERSION = "2.0.1"
+VERSION = "2.0.2"
 APP_NAME = "KORSHUN ZAPRET"
 APP_DISPLAY = APP_NAME
 APP_ID = "KORSHUN.ZAPRET.2"
